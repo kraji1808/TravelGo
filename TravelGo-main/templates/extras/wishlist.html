@@ -1,0 +1,56 @@
+{% extends "layouts/base.html" %}
+{% block title %}Wishlist{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>❤️ My Wishlist</h1>
+    </div>
+
+    {% if wishes %}
+    <div class="travel-grid">
+        {% for w in wishes %}
+        {% if w.listing %}
+        <div class="travel-card">
+            <div class="travel-card-header">
+                <span class="travel-card-type {{ w.listing.type or '' }}">{{ (w.listing.type or 'travel')|upper
+                    }}</span>
+                <button class="wishlist-btn active" onclick="removeWish('{{ w.travel_id }}', this)">❤️</button>
+            </div>
+            <div class="travel-card-body">
+                <h4>{{ w.listing.name or 'Unknown' }}</h4>
+                <div class="travel-info">
+                    <span class="travel-info-item">📍 {{ w.listing.source or '' }} → {{ w.listing.destination or ''
+                        }}</span>
+                </div>
+            </div>
+            <div class="travel-card-footer">
+                <span class="travel-price">₹{{ '{:,.0f}'.format(w.listing.dynamic_price or 0) }}</span>
+                <a href="/booking/detail/{{ w.travel_id }}" class="btn btn-primary btn-sm">Book →</a>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">❤️</div>
+        <h3>Wishlist is empty</h3>
+        <p>Save your favorite trips by clicking the heart icon!</p>
+        <a href="{{ url_for('search.search_page') }}" class="btn btn-primary mt-2">🔍 Explore</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    function removeWish(travelId, btn) {
+        fetch('/wishlist/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ travel_id: travelId })
+        }).then(r => r.json()).then(data => {
+            if (!data.wishlisted) btn.closest('.travel-card').remove();
+        });
+    }
+</script>
+{% endblock %}

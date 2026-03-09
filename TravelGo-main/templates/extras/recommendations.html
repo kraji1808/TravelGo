@@ -1,0 +1,150 @@
+{% extends "layouts/base.html" %}
+{% block title %}Recommendations{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🤖 Personalized For You</h1>
+        <p>AI-powered travel recommendations based on your preferences</p>
+    </div>
+
+    {% if analytics and analytics.total_trips %}
+    <div class="stats-grid" style="margin-bottom:2rem;">
+        <div class="stat-card">
+            <div class="stat-icon">🧳</div>
+            <div class="stat-value">{{ analytics.total_trips }}</div>
+            <div class="stat-label">Trips Completed</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💰</div>
+            <div class="stat-value">₹{{ '{:,.0f}'.format(analytics.total_spent) }}</div>
+            <div class="stat-label">Total Spend</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📍</div>
+            <div class="stat-value">{{ analytics.favorite_destination or '-' }}</div>
+            <div class="stat-label">Favorite Destination</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🚀</div>
+            <div class="stat-value">{{ (analytics.most_used_type or '-')|upper }}</div>
+            <div class="stat-label">Preferred Travel Type</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if alerts %}
+    <div class="mb-4">
+        <div class="section-header" style="text-align:left;">
+            <h2>📉 Price Drop Alerts</h2>
+            <div class="section-divider" style="margin:0.5rem 0 0;"></div>
+        </div>
+        <div class="travel-grid">
+            {% for a in alerts[:4] %}
+            <div class="travel-card">
+                <div class="travel-card-header">
+                    <span class="travel-card-type {{ a.listing.type or '' }}">{{ (a.listing.type or 'travel')|upper }}</span>
+                    {% if a.price_dropped %}
+                    <span class="badge badge-confirmed">Price Dropped</span>
+                    {% else %}
+                    <span class="badge badge-pending">Tracking</span>
+                    {% endif %}
+                </div>
+                <div class="travel-card-body">
+                    <h4>{{ a.listing.name or 'Travel Listing' }}</h4>
+                    <div class="travel-info">
+                        <span class="travel-info-item">🎯 Target: ₹{{ '{:,.0f}'.format(a.target_price or 0) }}</span>
+                        <span class="travel-info-item">💸 Current: ₹{{ '{:,.0f}'.format(a.listing.dynamic_price or 0) }}</span>
+                    </div>
+                </div>
+                <div class="travel-card-footer">
+                    <small style="color:var(--text-secondary);">
+                        {% if a.price_dropped %}
+                        Great news! Your target price is now available.
+                        {% else %}
+                        We'll notify you when price goes below your target.
+                        {% endif %}
+                    </small>
+                    <a href="/booking/detail/{{ a.travel_id }}" class="btn btn-primary btn-sm">View →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if suggestions.history_based %}
+    <div class="mb-4">
+        <div class="section-header" style="text-align:left;">
+            <h2>🕐 Based on Your Searches</h2>
+            <div class="section-divider" style="margin:0.5rem 0 0;"></div>
+        </div>
+        <div class="travel-grid">
+            {% for l in suggestions.history_based[:6] %}
+            <div class="travel-card">
+                <div class="travel-card-header">
+                    <span class="travel-card-type {{ l.type }}">{{ l.type|upper }}</span>
+                    <span class="travel-rating">⭐ {{ '%.1f'|format(l.ratings or 4.0) }}</span>
+                </div>
+                <div class="travel-card-body">
+                    <h4>{{ l.name }}</h4>
+                    <div class="travel-info">
+                        <span class="travel-info-item">📍 {{ l.source }} → {{ l.destination }}</span>
+                        {% if l.travel_date %}<span class="travel-info-item">📅 {{ l.travel_date }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="travel-card-footer">
+                    <span class="travel-price">₹{{ '{:,.0f}'.format(l.dynamic_price) }}</span>
+                    <a href="/booking/detail/{{ l._id }}" class="btn btn-primary btn-sm">Book →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if suggestions.budget_based %}
+    <div class="mb-4">
+        <div class="section-header" style="text-align:left;">
+            <h2>💰 Budget-Friendly Options</h2>
+            <div class="section-divider" style="margin:0.5rem 0 0;"></div>
+        </div>
+        <div class="travel-grid">
+            {% for l in suggestions.budget_based[:6] %}
+            <div class="travel-card">
+                <div class="travel-card-header">
+                    <span class="travel-card-type {{ l.type }}">{{ l.type|upper }}</span>
+                </div>
+                <div class="travel-card-body">
+                    <h4>{{ l.name }}</h4>
+                    <div class="travel-info">
+                        <span class="travel-info-item">📍 {{ l.source }} → {{ l.destination }}</span>
+                    </div>
+                </div>
+                <div class="travel-card-footer">
+                    <span class="travel-price">₹{{ '{:,.0f}'.format(l.dynamic_price) }}</span>
+                    <a href="/booking/detail/{{ l._id }}" class="btn btn-primary btn-sm">Book →</a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Popular -->
+    <div>
+        <div class="section-header" style="text-align:left;">
+            <h2>🌟 Trending Destinations</h2>
+            <div class="section-divider" style="margin:0.5rem 0 0;"></div>
+        </div>
+        <div class="dest-grid">
+            {% for p in suggestions.popular %}
+            <a href="/search/?destination={{ p._id }}" class="dest-card">
+                <div class="dest-icon">🌍</div>
+                <div class="dest-name">{{ p._id }}</div>
+                <div class="dest-price">From ₹{{ '{:,.0f}'.format(p.min_price or 0) }}</div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

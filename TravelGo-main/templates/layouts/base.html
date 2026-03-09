@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="TravelGo — Book flights, hotels, trains & buses with real-time dynamic pricing and stunning UI.">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}TravelGo{% endblock %} — Travel Booking Platform</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-container">
+            <a href="{{ url_for('main.index') }}" class="nav-logo">
+                <span>🌍</span> TravelGo
+            </a>
+
+            <ul class="nav-links" id="navLinks">
+                <li><a href="{{ url_for('main.index') }}">🏠 Home</a></li>
+                <li><a href="{{ url_for('search.search_page') }}?type=flight">✈️ Flights</a></li>
+                <li><a href="{{ url_for('search.search_page') }}?type=hotel">🏨 Hotels</a></li>
+                <li><a href="{{ url_for('search.search_page') }}?type=train">🚆 Trains</a></li>
+                <li><a href="{{ url_for('search.search_page') }}?type=bus">🚌 Buses</a></li>
+                <li><a href="{{ url_for('extras.blog_list') }}">📝 Blog</a></li>
+                {% if current_user.logged_in %}
+                <li><a href="{{ url_for('extras.recommendations') }}">🤖 For You</a></li>
+                <li><a href="{{ url_for('booking.history') }}">📋 My Trips</a></li>
+                {% endif %}
+            </ul>
+
+            <div class="nav-auth">
+                {% if current_user.logged_in %}
+                    <a href="{{ url_for('notifications.list_notifications') }}" class="notification-bell" id="notifBell">
+                        🔔
+                        <span class="notification-badge hidden" id="notifBadge">0</span>
+                    </a>
+                    <a href="{{ url_for('extras.wishlist') }}" class="btn btn-secondary btn-sm">❤️</a>
+                    <a href="{{ url_for('auth.profile') }}" class="btn btn-secondary btn-sm">{{ current_user.name[:10] }}</a>
+                    {% if current_user.role == 'admin' %}
+                        <a href="{{ url_for('admin.dashboard') }}" class="btn btn-primary btn-sm">⚡ Admin</a>
+                    {% endif %}
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-secondary btn-sm">Logout</a>
+                {% else %}
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-sm">Login</a>
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm btn-glow">Sign Up</a>
+                {% endif %}
+            </div>
+
+            <div class="hamburger" id="hamburger" onclick="toggleMenu()">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-container" id="flashContainer">
+        {% for category, message in messages %}
+        <div class="flash-message {{ category }}" onclick="this.remove()">
+            {{ message }}
+            <span style="cursor:pointer;opacity:0.7">✕</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+
+    <!-- Toast Container for WebSocket notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <p style="color: var(--text-secondary);">Loading...</p>
+    </div>
+
+    <!-- Main Content -->
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-col">
+                    <h4>🌍 TravelGo</h4>
+                    <p style="color: var(--text-secondary); font-size: 0.85rem; line-height: 1.8;">
+                        Your trusted travel partner. Book flights, hotels, trains and buses at the best prices.
+                    </p>
+                </div>
+                <div class="footer-col">
+                    <h4>Quick Links</h4>
+                    <a href="{{ url_for('search.search_page') }}?type=flight">✈️ Flights</a>
+                    <a href="{{ url_for('search.search_page') }}?type=hotel">🏨 Hotels</a>
+                    <a href="{{ url_for('search.search_page') }}?type=train">🚆 Trains</a>
+                    <a href="{{ url_for('search.search_page') }}?type=bus">🚌 Buses</a>
+                </div>
+                <div class="footer-col">
+                    <h4>Support</h4>
+                    <a href="#">Help Center</a>
+                    <a href="#">Cancellation Policy</a>
+                    <a href="#">Privacy Policy</a>
+                    <a href="#">Terms of Service</a>
+                </div>
+                <div class="footer-col">
+                    <h4>Contact</h4>
+                    <a href="#">📧 support@travelgo.com</a>
+                    <a href="#">📞 1800-123-4567</a>
+                    <a href="#">💬 Live Chat</a>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2026 TravelGo. All rights reserved. Built with ❤️</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

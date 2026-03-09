@@ -1,0 +1,42 @@
+{% extends "layouts/base.html" %}
+{% block title %}Transactions{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>💳 Transaction History</h1>
+    </div>
+
+    {% if transactions %}
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ref</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Method</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in transactions %}
+                <tr>
+                    <td><strong>{{ t.transaction_ref }}</strong></td>
+                    <td style="color:{{ 'var(--accent-red)' if t.amount < 0 else 'var(--accent-green)' }};">
+                        {{ '₹{:,.0f}'.format(t.amount|abs) }}{{ ' (Refund)' if t.amount < 0 else '' }} </td>
+                    <td><span class="badge badge-{{ t.status }}">{{ t.status }}</span></td>
+                    <td>{{ t.payment_method }}</td>
+                    <td>{{ t.timestamp.strftime('%Y-%m-%d %H:%M') if t.timestamp else 'N/A' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">💳</div>
+        <h3>No transactions yet</h3>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

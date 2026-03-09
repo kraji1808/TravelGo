@@ -1,0 +1,52 @@
+{% extends "layouts/base.html" %}
+{% block title %}Coupons{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🎟 Coupon Management</h1>
+    </div>
+
+    <div class="card mb-3">
+        <h3 class="mb-2">Create Coupon</h3>
+        <form method="POST"
+            style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;align-items:end;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-group"><label>Code</label><input name="code" class="form-control" placeholder="SUMMER30"
+                    required></div>
+            <div class="form-group"><label>Discount %</label><input type="number" name="discount_percent"
+                    class="form-control" value="10" required></div>
+            <div class="form-group"><label>Min Amount</label><input type="number" name="min_amount" class="form-control"
+                    value="0"></div>
+            <div class="form-group"><label>Max Uses</label><input type="number" name="max_uses" class="form-control"
+                    value="100"></div>
+            <button class="btn btn-primary">➕ Create</button>
+        </form>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Discount</th>
+                    <th>Min Amount</th>
+                    <th>Used/Max</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in coupons %}
+                <tr>
+                    <td><strong>{{ c.code }}</strong></td>
+                    <td>{{ c.discount_percent }}%</td>
+                    <td>₹{{ c.min_amount|int }}</td>
+                    <td>{{ c.used_count }}/{{ c.max_uses }}</td>
+                    <td><span class="badge badge-{{ 'confirmed' if c.active else 'cancelled' }}">{{ 'Active' if c.active
+                            else 'Inactive' }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

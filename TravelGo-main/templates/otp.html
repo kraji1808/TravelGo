@@ -1,0 +1,147 @@
+{% extends "layouts/base.html" %}
+{% block title %}Verify OTP{% endblock %}
+
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="card" style="max-width:520px; margin: 0 auto;">
+        <h2 style="margin-bottom:0.5rem;">🔐 OTP Verification</h2>
+        <p style="color:var(--text-secondary); margin-bottom:1rem;">Enter the 6-digit OTP sent to your registered email.</p>
+
+        <div style="margin-bottom:1rem; font-size:0.9rem; color:var(--text-secondary);">
+            <div><strong>Booking:</strong> {{ booking.booking_reference or booking._id }}</div>
+            <div><strong>Travel:</strong> {{ booking.source }} → {{ booking.destination }}</div>
+            <div><strong>Amount:</strong> ₹{{ '{:,.0f}'.format(booking.amount) }}</div>
+        </div>
+
+        <form id="otpForm" onsubmit="submitOtp(event)">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" id="booking_id" value="{{ booking._id }}">
+
+            <div class="form-group">
+                <label for="otp">OTP</label>
+                <input id="otp" type="text" maxlength="6" class="form-control" placeholder="Enter 6-digit OTP" required>
+            </div>
+
+            <p id="timerText" style="font-size:0.9rem; margin-bottom:0.75rem; color:var(--text-secondary);">
+                OTP expires in: <strong id="timer">02:00</strong>
+            </p>
+
+            <p id="errorText" style="color:#ff5d5d; min-height:1.2rem; font-size:0.9rem; margin-bottom:0.75rem;"></p>
+            <p id="devOtpHint" style="color:var(--accent-cyan); min-height:1.2rem; font-size:0.9rem; margin-bottom:0.75rem;">
+                {% if otp_hint %}Development OTP: {{ otp_hint }}{% endif %}
+            </p>
+
+            <button id="verifyBtn" type="submit" class="btn btn-primary w-100">Verify OTP</button>
+            <button id="resendBtn" type="button" class="btn btn-secondary w-100 mt-2" onclick="resendOtp()">Resend OTP</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const bookingId = document.getElementById('booking_id').value;
+    const otpExpirySeconds = Number('{{ otp_expiry_seconds|int }}');
+    let remaining = otpExpirySeconds;
+    let timerInterval = null;
+
+    function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const secs = (seconds % 60).toString().padStart(2, '0');
+        return `${mins}:${secs}`;
+    }
+
+    function startTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        document.getElementById('timer').textContent = formatTime(remaining);
+        timerInterval = setInterval(() => {
+            remaining -= 1;
+            document.getElementById('timer').textContent = formatTime(Math.max(remaining, 0));
+            if (remaining <= 0) {
+                clearInterval(timerInterval);
+                document.getElementById('errorText').textContent = 'OTP expired. Please click Resend OTP.';
+            }
+        }, 1000);
+    }
+
+    function submitOtp(e) {
+        e.preventDefault();
+        const otp = document.getElementById('otp').value.trim();
+        const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+        const errorText = document.getElementById('errorText');
+        errorText.textContent = '';
+
+        if (!/^\d{6}$/.test(otp)) {
+            errorText.textContent = 'Please enter a valid 6-digit OTP.';
+            return;
+        }
+
+        const verifyBtn = document.getElementById('verifyBtn');
+        verifyBtn.disabled = true;
+        verifyBtn.textContent = 'Verifying...';
+
+        const formData = new FormData();
+        formData.append('booking_id', bookingId);
+        formData.append('otp', otp);
+        formData.append('csrf_token', csrfToken);
+
+        fetch('/verify-otp', { method: 'POST', body: formData })
+            .then((res) => res.json())
+            .then((data) => {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = 'Verify OTP';
+
+                if (data.success) {
+                    window.location.href = data.redirect || '/booking/history';
+                    return;
+                }
+                errorText.textContent = data.message || 'OTP verification failed.';
+            })
+            .catch(() => {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = 'Verify OTP';
+                errorText.textContent = 'Unable to verify OTP. Please try again.';
+            });
+    }
+
+    function resendOtp() {
+        const csrfToken = document.querySelector('input[name="csrf_token"]').value;
+        const resendBtn = document.getElementById('resendBtn');
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Sending...';
+        document.getElementById('errorText').textContent = '';
+
+        const formData = new FormData();
+        formData.append('booking_id', bookingId);
+        formData.append('resend', '1');
+        formData.append('csrf_token', csrfToken);
+
+        fetch('/send-otp', { method: 'POST', body: formData })
+            .then((res) => res.json())
+            .then((data) => {
+                resendBtn.disabled = false;
+                resendBtn.textContent = 'Resend OTP';
+
+                if (!data.success) {
+                    document.getElementById('errorText').textContent = data.message || 'Unable to resend OTP.';
+                    return;
+                }
+
+                if (data.dev_otp_hint) {
+                    document.getElementById('devOtpHint').textContent = `Development OTP: ${data.dev_otp_hint}`;
+                }
+
+                remaining = otpExpirySeconds;
+                startTimer();
+                showToast('success', 'A new OTP has been sent to your email.');
+            })
+            .catch(() => {
+                resendBtn.disabled = false;
+                resendBtn.textContent = 'Resend OTP';
+                document.getElementById('errorText').textContent = 'Unable to resend OTP. Please try again.';
+            });
+    }
+
+    startTimer();
+</script>
+{% endblock %}

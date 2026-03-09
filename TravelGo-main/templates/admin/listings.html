@@ -1,0 +1,120 @@
+{% extends "layouts/base.html" %}
+{% block title %}Manage Listings{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🗂 Manage Listings</h1>
+        <div style="display:flex;gap:0.5rem;justify-content:center;margin-top:1rem;">
+            <a href="?type=" class="btn btn-sm {{ 'btn-primary' if not travel_type else 'btn-secondary' }}">All</a>
+            <a href="?type=flight"
+                class="btn btn-sm {{ 'btn-primary' if travel_type=='flight' else 'btn-secondary' }}">Flights</a>
+            <a href="?type=hotel"
+                class="btn btn-sm {{ 'btn-primary' if travel_type=='hotel' else 'btn-secondary' }}">Hotels</a>
+            <a href="?type=train"
+                class="btn btn-sm {{ 'btn-primary' if travel_type=='train' else 'btn-secondary' }}">Trains</a>
+            <a href="?type=bus"
+                class="btn btn-sm {{ 'btn-primary' if travel_type=='bus' else 'btn-secondary' }}">Buses</a>
+        </div>
+    </div>
+
+    <!-- Add Listing Form -->
+    <details class="card mb-3" style="cursor:pointer;">
+        <summary style="font-weight:700; font-size:1.1rem;">➕ Add New Listing</summary>
+        <form method="POST" action="{{ url_for('admin.add_listing') }}" style="margin-top:1.5rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;">
+                <div class="form-group"><label>Type</label>
+                    <select name="type" class="form-control" required>
+                        <option value="flight">Flight</option>
+                        <option value="hotel">Hotel</option>
+                        <option value="train">Train</option>
+                        <option value="bus">Bus</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Name</label><input name="name" class="form-control" required></div>
+                <div class="form-group"><label>Source</label><input name="source" class="form-control" required></div>
+                <div class="form-group"><label>Destination</label><input name="destination" class="form-control"
+                        required></div>
+                <div class="form-group"><label>Base Price (₹)</label><input type="number" name="base_price"
+                        class="form-control" required></div>
+                <div class="form-group"><label>Total Seats</label><input type="number" name="total_seats"
+                        class="form-control" value="100" required></div>
+                <div class="form-group"><label>Departure</label><input type="time" name="departure_time"
+                        class="form-control"></div>
+                <div class="form-group"><label>Arrival</label><input type="time" name="arrival_time"
+                        class="form-control"></div>
+                <div class="form-group"><label>Duration</label><input name="duration" class="form-control"
+                        placeholder="2h 30m"></div>
+                <div class="form-group"><label>Travel Date</label><input type="date" name="travel_date"
+                        class="form-control"></div>
+                <div class="form-group"><label>Operator</label><input name="operator" class="form-control"></div>
+                <div class="form-group"><label>Class</label><input name="class_type" class="form-control"
+                        placeholder="Economy"></div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-2">➕ Add Listing</button>
+        </form>
+    </details>
+
+    <!-- Listings Table -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Price</th>
+                    <th>Seats</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in listings %}
+                <tr>
+                    <td><strong>{{ l.name }}</strong></td>
+                    <td><span class="badge badge-{{ l.type }}">{{ l.type }}</span></td>
+                    <td>{{ l.source }} → {{ l.destination }}</td>
+                    <td>₹{{ '{:,.0f}'.format(l.dynamic_price) }} <small style="color:var(--text-muted);">(base: {{
+                            '{:,.0f}'.format(l.base_price) }})</small></td>
+                    <td>{{ l.available_seats }}/{{ l.total_seats }}</td>
+                    <td>{{ l.travel_date }}</td>
+                    <td>
+                        <details style="display:inline-block; margin-right:0.35rem;">
+                            <summary class="btn btn-sm btn-secondary" style="display:inline-block; list-style:none; cursor:pointer;">✎</summary>
+                            <form method="POST" action="{{ url_for('admin.edit_listing', listing_id=l._id) }}" class="card"
+                                style="margin-top:0.5rem; min-width:280px;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <div class="form-group"><label>Name</label><input name="name" class="form-control" value="{{ l.name }}"></div>
+                                <div class="form-group"><label>Base Price</label><input type="number" name="base_price" class="form-control" value="{{ l.base_price|int }}"></div>
+                                <div class="form-group"><label>Available Seats</label><input type="number" name="available_seats" class="form-control" value="{{ l.available_seats }}"></div>
+                                <div class="form-group"><label>Travel Date</label><input type="date" name="travel_date" class="form-control" value="{{ l.travel_date }}"></div>
+                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                            </form>
+                        </details>
+                        <form method="POST" action="{{ url_for('admin.delete_listing', listing_id=l._id) }}"
+                            style="display:inline;" onsubmit="return confirm('Deactivate this listing?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-sm btn-danger">✕</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('admin.delete_listing_permanent', listing_id=l._id) }}"
+                            style="display:inline;" onsubmit="return confirm('Permanently delete this listing? This cannot be undone.')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-sm btn-secondary">🗑</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pages > 1 %}
+    <div class="pagination">
+        {% for p in range(1, pages + 1) %}
+        <a href="?page={{ p }}&type={{ travel_type }}" class="{{ 'active' if p == page else '' }}">{{ p }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

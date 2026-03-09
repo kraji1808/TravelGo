@@ -1,0 +1,146 @@
+{% extends "layouts/base.html" %}
+{% block title %}Book Hotel — {{ listing.name }}{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🏨 {{ listing.name }}</h1>
+        <p>📍 {{ listing.address or listing.source }} • ⭐ {{ listing.ratings }} ({{ listing.rating_count }} reviews)</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 360px; gap: 2rem; align-items: start;">
+        <div>
+            <!-- Hotel Info -->
+            <div class="card mb-3">
+                <h3 class="mb-2">Hotel Details</h3>
+                <div class="travel-info mb-2">
+                    <span class="travel-info-item">📅 Check-in: {{ listing.travel_date }}</span>
+                    <span class="travel-info-item">💺 {{ listing.available_seats }} rooms left</span>
+                    <span class="travel-info-item">🏢 {{ listing.operator }}</span>
+                </div>
+                <div class="amenities">
+                    {% for a in listing.amenities or [] %}
+                    <span class="amenity-tag">{{ a }}</span>
+                    {% endfor %}
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 1rem;">
+                    📋 {{ listing.cancellation_policy }}
+                </p>
+            </div>
+
+            <!-- Room Types -->
+            <div class="card">
+                <h3 class="mb-2">🛏 Room Types</h3>
+                <div style="display: grid; gap: 1rem;">
+                    {% for room in listing.room_types or
+                    [{'name':'Standard','price_multiplier':1.0,'description':'Standard room'}] %}
+                    <div class="card-glass"
+                        style="padding: 1rem; cursor: pointer; border: 2px solid var(--border-color); border-radius: var(--radius-md);"
+                        onclick="selectRoom('{{ room.name }}', {{ room.price_multiplier }}, this)"
+                        id="room_{{ room.name }}">
+                        <div class="d-flex justify-between align-center">
+                            <div>
+                                <h4>{{ room.name }}</h4>
+                                <p style="font-size: 0.8rem; color: var(--text-secondary);">{{ room.description }}</p>
+                            </div>
+                            <div class="travel-price">₹{{ (listing.dynamic_price * room.price_multiplier)|round|int }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="card" style="position: sticky; top: 80px;">
+            <h3 class="mb-2">💰 Booking Summary</h3>
+            <form method="POST" action="{{ url_for('booking.create_booking') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="travel_id" value="{{ listing._id }}">
+                <input type="hidden" name="room_type" id="roomTypeInput" value="Standard">
+
+                <div class="form-group">
+                    <label>Rooms</label>
+                    <select name="passengers" class="form-control" id="roomCount" onchange="updateHotelSummary()">
+                        {% for i in range(1, 6) %}
+                        <option value="{{ i }}">{{ i }} Room{{ 's' if i > 1 else '' }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Room Type</label>
+                    <input type="text" id="roomTypeDisplay" class="form-control" value="Standard" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Coupon Code</label>
+                    <div style="display:flex;gap:0.5rem;">
+                        <input type="text" name="coupon_code" id="couponInput" class="form-control"
+                            placeholder="Enter code">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="validateCoupon()">Apply</button>
+                    </div>
+                    <span id="couponMsg" style="font-size:0.75rem;margin-top:0.25rem;display:block;"></span>
+                </div>
+
+                <div style="border-top:1px solid var(--border-color); padding-top:1rem; margin-top:1rem;">
+                    <div class="d-flex justify-between" style="font-size:1.3rem; font-weight:800;">
+                        <span>Total</span>
+                        <span class="travel-price">₹<span id="totalPrice">{{ listing.dynamic_price|round|int
+                                }}</span></span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 btn-glow mt-3">🔒 Book Now</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const basePrice = {{ listing.dynamic_price }};
+    let roomMultiplier = 1.0;
+    let discount = 0;
+
+    function selectRoom(name, multiplier, el) {
+        document.querySelectorAll('[id^="room_"]').forEach(r => r.style.borderColor = 'var(--border-color)');
+        el.style.borderColor = 'var(--accent-blue)';
+        el.style.boxShadow = 'var(--glow-blue)';
+        roomMultiplier = multiplier;
+        document.getElementById('roomTypeInput').value = name;
+        document.getElementById('roomTypeDisplay').value = name;
+        updateHotelSummary();
+    }
+
+    function updateHotelSummary() {
+        const rooms = parseInt(document.getElementById('roomCount').value);
+        const total = (basePrice * roomMultiplier * rooms) - discount;
+        document.getElementById('totalPrice').textContent = Math.round(total).toLocaleString();
+    }
+
+    function validateCoupon() {
+        const code = document.getElementById('couponInput').value;
+        const rooms = parseInt(document.getElementById('roomCount').value);
+        const amount = basePrice * roomMultiplier * rooms;
+        fetch('/validate-coupon', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code, amount })
+        }).then(r => r.json()).then(data => {
+            const msg = document.getElementById('couponMsg');
+            if (data.valid) {
+                discount = data.discount;
+                msg.style.color = 'var(--accent-green)';
+                msg.textContent = `✓ You save ₹${Math.round(discount)}`;
+            } else {
+                discount = 0;
+                msg.style.color = 'var(--accent-red)';
+                msg.textContent = data.message;
+            }
+            updateHotelSummary();
+        });
+    }
+</script>
+{% endblock %}

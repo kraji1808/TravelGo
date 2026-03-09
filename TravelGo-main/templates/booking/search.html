@@ -1,0 +1,180 @@
+{% extends "layouts/base.html" %}
+{% block title %}Search {{ travel_type|title }}s{% endblock %}
+{% block head %}
+<meta name="user-id" content="{{ current_user.user_id }}">{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🔍 Search Results</h1>
+        <p>Find the best deals for your next trip</p>
+    </div>
+
+    <!-- Search Filters -->
+    <div class="search-card mb-4">
+        <div class="search-tabs">
+            <button class="search-tab {% if travel_type == 'flight' %}active{% endif %}" onclick="setType('flight')">✈️
+                Flights</button>
+            <button class="search-tab {% if travel_type == 'hotel' %}active{% endif %}" onclick="setType('hotel')">🏨
+                Hotels</button>
+            <button class="search-tab {% if travel_type == 'train' %}active{% endif %}" onclick="setType('train')">🚆
+                Trains</button>
+            <button class="search-tab {% if travel_type == 'bus' %}active{% endif %}" onclick="setType('bus')">🚌
+                Buses</button>
+        </div>
+        <div class="search-form" id="filterForm">
+            <div class="form-group">
+                <label>From</label>
+                <input type="text" id="filterSource" class="form-control" placeholder="Source city">
+            </div>
+            <div class="form-group">
+                <label>To</label>
+                <input type="text" id="filterDest" class="form-control" placeholder="Destination city">
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="filterDate" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>Max Price (₹)</label>
+                <input type="number" id="filterMaxPrice" class="form-control" placeholder="e.g. 5000">
+            </div>
+            <div class="form-group">
+                <label>Sort By</label>
+                <select id="filterSort" class="form-control">
+                    <option value="dynamic_price:1">Price: Low → High</option>
+                    <option value="dynamic_price:-1">Price: High → Low</option>
+                    <option value="ratings:-1">Rating: Best</option>
+                    <option value="departure_time:1">Departure: Earliest</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="searchListings()">🔍 Search</button>
+        </div>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsCount" class="mb-2" style="color: var(--text-secondary); font-size: 0.9rem;"></div>
+    <div class="travel-grid" id="resultsGrid">
+        <div class="empty-state" style="grid-column:1/-1;">
+            <div class="spinner"></div>
+            <p class="mt-2">Searching for the best deals...</p>
+        </div>
+    </div>
+    <div class="pagination" id="pagination"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentType = '{{ travel_type or "flight" }}';
+    let currentPage = 1;
+
+    function setType(type) {
+        currentType = type;
+        document.querySelectorAll('.search-tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        currentPage = 1;
+        searchListings();
+    }
+
+    // Read URL params on load
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('source')) document.getElementById('filterSource').value = params.get('source');
+        if (params.get('destination')) document.getElementById('filterDest').value = params.get('destination');
+        if (params.get('travel_date')) document.getElementById('filterDate').value = params.get('travel_date');
+        if (params.get('type')) {
+            currentType = params.get('type');
+            document.querySelectorAll('.search-tab').forEach(t => {
+                t.classList.toggle('active', t.textContent.toLowerCase().includes(currentType));
+            });
+        }
+        searchListings();
+    });
+
+    function searchListings(page = 1) {
+        currentPage = page;
+        const sort = document.getElementById('filterSort').value.split(':');
+        const params = new URLSearchParams({
+            type: currentType,
+            source: document.getElementById('filterSource').value,
+            destination: document.getElementById('filterDest').value,
+            travel_date: document.getElementById('filterDate').value,
+            max_price: document.getElementById('filterMaxPrice').value,
+            sort_by: sort[0],
+            sort_order: sort[1],
+            page: page,
+            per_page: 12
+        });
+
+        const grid = document.getElementById('resultsGrid');
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="spinner"></div></div>';
+
+        fetch('/search/api?' + params)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('resultsCount').textContent =
+                    `Found ${data.total} result${data.total !== 1 ? 's' : ''} • Page ${data.page} of ${data.pages || 1}`;
+
+                if (!data.listings.length) {
+                    grid.innerHTML = `
+                    <div class="empty-state" style="grid-column:1/-1;">
+                        <div class="empty-icon">🔍</div>
+                        <h3>No results found</h3>
+                        <p>Try adjusting your search filters</p>
+                    </div>`;
+                    document.getElementById('pagination').innerHTML = '';
+                    return;
+                }
+
+                grid.innerHTML = data.listings.map((l, i) => `
+                <div class="travel-card" style="animation-delay:${i * 0.05}s">
+                    <div class="travel-card-header">
+                        <span class="travel-card-type ${l.type}">${l.type.toUpperCase()}</span>
+                        <span class="travel-rating">⭐ ${(l.ratings || 4.0).toFixed(1)}</span>
+                    </div>
+                    <div class="travel-card-body">
+                        <h4 style="margin-bottom:0.5rem; font-size:1rem;">${l.name || 'Unknown'}</h4>
+                        ${l.type !== 'hotel' ? `
+                        <div class="travel-route">
+                            <span class="city">${l.source || ''}</span>
+                            <span class="separator"></span>
+                            <span class="city">${l.destination || ''}</span>
+                        </div>` : `
+                        <div style="color:var(--text-secondary); font-size:0.85rem; margin-bottom:0.5rem;">📍 ${l.source || l.destination || ''}</div>
+                        `}
+                        <div class="travel-info">
+                            ${l.departure_time ? `<span class="travel-info-item">🕐 ${l.departure_time}</span>` : ''}
+                            ${l.duration ? `<span class="travel-info-item">⏱ ${l.duration}</span>` : ''}
+                            ${l.travel_date ? `<span class="travel-info-item">📅 ${l.travel_date}</span>` : ''}
+                            <span class="travel-info-item">💺 ${l.available_seats} seats left</span>
+                        </div>
+                        <div class="amenities">
+                            ${(l.amenities || []).slice(0, 3).map(a => `<span class="amenity-tag">${a}</span>`).join('')}
+                        </div>
+                    </div>
+                    <div class="travel-card-footer">
+                        <div>
+                            <span class="travel-price">₹${Math.round(l.dynamic_price).toLocaleString()}</span>
+                            ${l.dynamic_price > l.base_price ? `<small style="text-decoration:line-through; color:var(--text-muted); margin-left:0.5rem;">₹${Math.round(l.base_price).toLocaleString()}</small>` : ''}
+                            <small> /person</small>
+                        </div>
+                        <a href="/booking/detail/${l._id}" class="btn btn-primary btn-sm">Book →</a>
+                    </div>
+                </div>
+            `).join('');
+
+                // Pagination
+                let pagHtml = '';
+                for (let p = 1; p <= data.pages; p++) {
+                    pagHtml += p === data.page
+                        ? `<span class="active">${p}</span>`
+                        : `<a onclick="searchListings(${p})">${p}</a>`;
+                }
+                document.getElementById('pagination').innerHTML = pagHtml;
+            })
+            .catch(() => {
+                grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><h3>Error loading results</h3></div>';
+            });
+    }
+</script>
+{% endblock %}

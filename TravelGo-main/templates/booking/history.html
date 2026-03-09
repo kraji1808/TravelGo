@@ -1,0 +1,81 @@
+{% extends "layouts/base.html" %}
+{% block title %}My Bookings{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>📋 My Bookings</h1>
+        <p>{{ total }} booking{{ 's' if total != 1 else '' }} found</p>
+    </div>
+
+    {% if bookings %}
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Booking ID</th>
+                    <th>PNR</th>
+                    <th>Type</th>
+                    <th>Route</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr>
+                    <td><strong>{{ b.booking_reference or '-' }}</strong></td>
+                    <td><strong>{{ b.pnr }}</strong></td>
+                    <td><span class="badge badge-{{ b.travel_type }}">{{ b.travel_type }}</span></td>
+                    <td>{{ b.source }} → {{ b.destination }}</td>
+                    <td>{{ b.travel_date }}</td>
+                    <td><strong>₹{{ '{:,.0f}'.format(b.amount) }}</strong></td>
+                    <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+                    <td><span class="badge badge-{{ b.payment_status }}">{{ b.payment_status }}</span></td>
+                    <td>
+                        {% if b.status == 'confirmed' %}
+                        <a href="{{ url_for('booking.download_ticket', booking_id=b._id) }}"
+                            class="btn btn-sm btn-secondary">📄 Ticket</a>
+                        {% endif %}
+                        {% if b.status in ['pending', 'confirmed'] %}
+                        <form method="POST" action="{{ url_for('booking.cancel', booking_id=b._id) }}"
+                            style="display:inline;"
+                            onsubmit="return confirm('Cancel this booking? A 15% cancellation fee applies.')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-sm btn-danger">✕ Cancel</button>
+                        </form>
+                        {% endif %}
+                        {% if b.status == 'pending' and b.payment_status == 'pending' %}
+                        <a href="{{ url_for('payment.pay', booking_id=b._id) }}" class="btn btn-sm btn-primary">💳
+                            Pay</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if pages > 1 %}
+    <div class="pagination">
+        {% for p in range(1, pages + 1) %}
+        {% if p == page %}
+        <span class="active">{{ p }}</span>
+        {% else %}
+        <a href="?page={{ p }}">{{ p }}</a>
+        {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <h3>No bookings yet</h3>
+        <p>Start exploring and book your next adventure!</p>
+        <a href="{{ url_for('search.search_page') }}" class="btn btn-primary mt-2">🔍 Search Now</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

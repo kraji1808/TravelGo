@@ -1,0 +1,48 @@
+{% extends "layouts/base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>🔔 Notifications</h1>
+        <button class="btn btn-secondary btn-sm" onclick="markAllRead()" style="margin-top:0.5rem;">✓ Mark All
+            Read</button>
+    </div>
+
+    {% if notifications %}
+    <div style="display: flex; flex-direction: column; gap: 0.75rem; max-width: 700px; margin: 0 auto;">
+        {% for n in notifications %}
+        <div class="card"
+            style="padding: 1rem 1.25rem; {{ 'opacity:0.6;' if n.read else '' }} border-left: 3px solid var(--accent-{{ 'green' if n.type == 'booking_confirmed' else 'orange' if n.type == 'seat_alert' else 'cyan' if n.type == 'price_alert' else 'blue' }});">
+            <div class="d-flex justify-between align-center">
+                <div>
+                    <strong style="font-size: 0.85rem;">{{ n.type|replace('_', ' ')|title }}</strong>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">{{ n.message }}
+                    </p>
+                </div>
+                <span style="font-size: 0.7rem; color: var(--text-muted); white-space: nowrap;">
+                    {{ n.created_at.strftime('%b %d, %H:%M') if n.created_at else '' }}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">🔔</div>
+        <h3>No notifications</h3>
+        <p>You're all caught up!</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    function markAllRead() {
+        fetch('/notifications/mark-read', { method: 'POST' }).then(() => {
+            document.querySelectorAll('.card[style*="border-left"]').forEach(c => c.style.opacity = '0.6');
+            const badge = document.getElementById('notifBadge');
+            if (badge) badge.classList.add('hidden');
+        });
+    }
+</script>
+{% endblock %}

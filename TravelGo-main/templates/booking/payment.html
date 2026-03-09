@@ -1,0 +1,239 @@
+{% extends "layouts/base.html" %}
+{% block title %}Payment{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>Secure Payment</h1>
+        <p>Complete your booking for {{ booking.travel_name }}</p>
+    </div>
+
+    <div style="max-width: 500px; margin: 0 auto;">
+        <div class="payment-card-visual" id="cardVisual">
+            <div class="card-chip"></div>
+            <div class="card-number-display" id="cardDisplay">•••• •••• •••• ••••</div>
+            <div class="card-details-display">
+                <div><small>CARD HOLDER</small><br><span id="nameDisplay">YOUR NAME</span></div>
+                <div><small>EXPIRES</small><br><span id="expiryDisplay">MM/YY</span></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="text-align:center; margin-bottom:1.5rem;">
+                <div
+                    style="font-size:2rem; font-weight:800; background:var(--gradient-primary); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+                    ₹{{ '{:,.0f}'.format(booking.amount) }}
+                </div>
+                <div style="color:var(--text-secondary); font-size:0.8rem; margin-top:0.4rem;">Booking ID: {{ booking.booking_reference or '-' }}</div>
+                <div style="color:var(--text-secondary); font-size:0.85rem;">{{ booking.travel_type|title }} • {{
+                    booking.source }} → {{ booking.destination }}</div>
+            </div>
+
+            <form id="paymentForm" onsubmit="processPayment(event)">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="booking_id" value="{{ booking._id }}">
+
+                <div class="form-group">
+                    <label>Choose Payment Method</label>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; margin-top:0.4rem;">
+                        <label class="payment-method-option">
+                            <input type="radio" name="payment_method" value="card" checked onchange="togglePaymentMethod()">
+                            <span>Card</span>
+                        </label>
+                        <label class="payment-method-option">
+                            <input type="radio" name="payment_method" value="upi" onchange="togglePaymentMethod()">
+                            <span>UPI</span>
+                        </label>
+                        <label class="payment-method-option">
+                            <input type="radio" name="payment_method" value="netbanking" onchange="togglePaymentMethod()">
+                            <span>NetBanking</span>
+                        </label>
+                        <label class="payment-method-option">
+                            <input type="radio" name="payment_method" value="qr" onchange="togglePaymentMethod()">
+                            <span>QR</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="cardFields">
+                    <div class="form-group">
+                        <label>Card Number</label>
+                        <input type="text" name="card_number" id="cardNumber" class="form-control"
+                            placeholder="4111 1111 1111 1111" maxlength="19" oninput="formatCard(this)">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Cardholder Name</label>
+                        <input type="text" name="card_name" id="cardName" class="form-control" placeholder="JOHN DOE"
+                            oninput="document.getElementById('nameDisplay').textContent=this.value.toUpperCase()||'YOUR NAME'">
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem;">
+                        <div class="form-group">
+                            <label>Expiry</label>
+                            <input type="text" name="expiry" id="expiry" class="form-control" placeholder="12/28"
+                                maxlength="5" oninput="formatExpiry(this)">
+                        </div>
+                        <div class="form-group">
+                            <label>CVV</label>
+                            <input type="password" name="cvv" id="cvv" class="form-control" placeholder="•••" maxlength="4">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="upiFields" style="display:none;">
+                    <div class="form-group">
+                        <label>UPI ID</label>
+                        <input type="text" name="upi_id" id="upiId" class="form-control" placeholder="name@bank">
+                    </div>
+                </div>
+
+                <div id="netbankingFields" style="display:none;">
+                    <div class="form-group">
+                        <label>Select Bank</label>
+                        <select class="form-control" name="bank_name" id="bankName">
+                            <option value="">Choose your bank</option>
+                            <option value="State Bank of India">State Bank of India</option>
+                            <option value="HDFC Bank">HDFC Bank</option>
+                            <option value="ICICI Bank">ICICI Bank</option>
+                            <option value="Axis Bank">Axis Bank</option>
+                            <option value="Punjab National Bank">Punjab National Bank</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Account Holder Name</label>
+                        <input type="text" name="account_holder" id="accountHolder" class="form-control" placeholder="Enter account holder name">
+                    </div>
+                </div>
+
+                <div id="qrFields" style="display:none;">
+                    <div style="padding:1.2rem; border-radius:14px; border:1px solid rgba(255,255,255,0.15); background:rgba(255,255,255,0.04); text-align:center; margin-bottom:1rem;">
+                        <p style="margin:0 0 0.6rem 0; color:var(--text-secondary); font-size:0.85rem;">Scan this QR code in any UPI payment app (GPay, PhonePe, Paytm)</p>
+                        <img src="{{ qr_data_uri }}" alt="UPI QR Code" style="width:180px; height:180px; border-radius:10px; background:#fff; padding:4px;">
+                        <p style="margin:0.6rem 0 0 0; font-size:0.78rem; color:var(--text-muted);">
+                            Amount: <strong>₹{{ '{:,.0f}'.format(booking.amount) }}</strong> &bull; Ref: {{ booking.booking_reference or booking._id }}
+                        </p>
+                    </div>
+                    <div class="form-group">
+                        <label>UTR / Transaction Reference</label>
+                        <input type="text" name="qr_reference" id="qrReference" class="form-control"
+                               placeholder="Enter UTR number from your payment app" minlength="4">
+                        <small style="color:var(--text-muted);">Enter the UTR/Ref no. shown in your UPI app after payment</small>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 btn-glow" id="payBtn">
+                    Continue to OTP
+                </button>
+
+                <p style="text-align:center; font-size:0.75rem; color:var(--text-muted); margin-top:0.75rem;">
+                    Your payment info is secure and encrypted<br>
+                    <span style="color:var(--accent-cyan);">Test card: 4111 1111 1111 1111</span>
+                </p>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function getSelectedMethod() {
+        const selected = document.querySelector('input[name="payment_method"]:checked');
+        return selected ? selected.value : 'card';
+    }
+
+    function setFieldRequired(id, required) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.required = required;
+    }
+
+    function togglePaymentMethod() {
+        const method = getSelectedMethod();
+        const cardFields = document.getElementById('cardFields');
+        const upiFields = document.getElementById('upiFields');
+        const netbankingFields = document.getElementById('netbankingFields');
+        const qrFields = document.getElementById('qrFields');
+        const cardVisual = document.getElementById('cardVisual');
+
+        cardFields.style.display = method === 'card' ? 'block' : 'none';
+        upiFields.style.display = method === 'upi' ? 'block' : 'none';
+        netbankingFields.style.display = method === 'netbanking' ? 'block' : 'none';
+        qrFields.style.display = method === 'qr' ? 'block' : 'none';
+        cardVisual.style.display = method === 'card' ? 'block' : 'none';
+
+        setFieldRequired('cardNumber', method === 'card');
+        setFieldRequired('cardName', method === 'card');
+        setFieldRequired('expiry', method === 'card');
+        setFieldRequired('cvv', method === 'card');
+        setFieldRequired('upiId', method === 'upi');
+        setFieldRequired('bankName', method === 'netbanking');
+        setFieldRequired('accountHolder', method === 'netbanking');
+        setFieldRequired('qrReference', method === 'qr');
+    }
+
+    function formatCard(input) {
+        let v = input.value.replace(/\s/g, '').replace(/\D/g, '');
+        input.value = v.replace(/(.{4})/g, '$1 ').trim();
+        document.getElementById('cardDisplay').textContent = input.value || '•••• •••• •••• ••••';
+    }
+
+    function formatExpiry(input) {
+        let v = input.value.replace(/\D/g, '');
+        if (v.length >= 2) v = v.slice(0, 2) + '/' + v.slice(2);
+        input.value = v;
+        document.getElementById('expiryDisplay').textContent = v || 'MM/YY';
+    }
+
+    function processPayment(e) {
+        e.preventDefault();
+        const btn = document.getElementById('payBtn');
+        btn.innerHTML = '<div class="spinner" style="width:20px;height:20px;border-width:2px;"></div> Processing...';
+        btn.disabled = true;
+
+        const formData = new FormData(document.getElementById('paymentForm'));
+        fetch('/send-otp', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                btn.innerHTML = 'Continue to OTP';
+                btn.disabled = false;
+                if (data.success) {
+                    showToast('success', data.message || 'OTP sent to your email.');
+                    window.location.href = data.redirect || `/otp-page/{{ booking._id }}`;
+                } else {
+                    showToast('info', data.message);
+                }
+            })
+            .catch(() => {
+                btn.innerHTML = 'Continue to OTP';
+                btn.disabled = false;
+                showToast('error', 'Unable to initiate OTP. Please try again.');
+            });
+    }
+
+    togglePaymentMethod();
+</script>
+
+<style>
+    .payment-method-option {
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 12px;
+        padding: 0.65rem 0.75rem;
+        display: flex;
+        gap: 0.55rem;
+        align-items: center;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.03);
+    }
+
+    .payment-method-option:hover {
+        border-color: rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .payment-method-option input {
+        margin: 0;
+    }
+</style>
+{% endblock %}

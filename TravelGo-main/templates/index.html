@@ -1,0 +1,132 @@
+{% extends "layouts/base.html" %}
+{% block title %}Home{% endblock %}
+{% block head %}
+<meta name="user-id" content="{{ current_user.user_id }}">
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+    <div class="hero-content">
+        <h1>Explore the World with TravelGo</h1>
+        <p>Book flights, hotels, trains & buses with real-time dynamic pricing. Your adventure starts here.</p>
+
+        <!-- Search Card -->
+        <div class="search-card">
+            <div class="search-tabs">
+                <button class="search-tab active" data-type="flight" onclick="switchTab(this)">✈️ Flights</button>
+                <button class="search-tab" data-type="hotel" onclick="switchTab(this)">🏨 Hotels</button>
+                <button class="search-tab" data-type="train" onclick="switchTab(this)">🚆 Trains</button>
+                <button class="search-tab" data-type="bus" onclick="switchTab(this)">🚌 Buses</button>
+            </div>
+
+            <form class="search-form" id="heroSearchForm" action="/search/" method="GET">
+                <input type="hidden" name="type" id="searchType" value="flight">
+                <div class="form-group">
+                    <label>From</label>
+                    <input type="text" name="source" class="form-control" placeholder="City or Airport"
+                        id="searchSource">
+                </div>
+                <div class="form-group">
+                    <label>To</label>
+                    <input type="text" name="destination" class="form-control" placeholder="City or Airport"
+                        id="searchDest">
+                </div>
+                <div class="form-group">
+                    <label>Date</label>
+                    <input type="date" name="travel_date" class="form-control" id="searchDate">
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg btn-glow">🔍 Search</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<!-- Popular Destinations -->
+<section class="container" style="padding: 4rem 1.5rem;">
+    <div class="section-header">
+        <h2>🌟 Popular Destinations</h2>
+        <p>Trending places travelers love</p>
+        <div class="section-divider"></div>
+    </div>
+
+    <div class="dest-grid">
+        {% if popular_destinations %}
+        {% for dest in popular_destinations %}
+        <a href="/search/?type={{ dest.type or 'flight' }}&destination={{ dest._id }}" class="dest-card"
+            style="animation-delay: {{ loop.index * 0.1 }}s">
+            <div class="dest-icon">
+                {% if dest.type == 'hotel' %}🏨{% elif dest.type == 'train' %}🚆{% elif dest.type == 'bus' %}🚌{% else
+                %}✈️{% endif %}
+            </div>
+            <div class="dest-name">{{ dest._id }}</div>
+            <div class="dest-price">From {{ '₹{:,.0f}'.format(dest.min_price or 0) }}</div>
+            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:0.3rem;">⭐ {{
+                '%.1f'|format(dest.avg_rating or 4.0) }} • {{ dest.count }} options</div>
+        </a>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state" style="grid-column: 1/-1;">
+            <div class="empty-icon">🌍</div>
+            <h3>Destinations loading...</h3>
+            <p>Search for flights, hotels, trains or buses to get started!</p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="container" style="padding: 2rem 1.5rem 4rem;">
+    <div class="section-header">
+        <h2>💎 Why Choose TravelGo?</h2>
+        <p>Everything you need for a perfect trip</p>
+        <div class="section-divider"></div>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">💰</div>
+            <div class="stat-value" data-target="50000">0</div>
+            <div class="stat-label">Happy Travelers</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🌍</div>
+            <div class="stat-value" data-target="200">0</div>
+            <div class="stat-label">Destinations</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">✈️</div>
+            <div class="stat-value" data-target="1500">0</div>
+            <div class="stat-label">Daily Bookings</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">⭐</div>
+            <div class="stat-value" data-target="4">0</div>
+            <div class="stat-label">Average Rating</div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function switchTab(el) {
+        document.querySelectorAll('.search-tab').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('searchType').value = el.dataset.type;
+        // Update labels
+        const sourceLabel = el.dataset.type === 'hotel' ? 'City' : 'From';
+        const destLabel = el.dataset.type === 'hotel' ? 'Check-in Date' : 'To';
+        document.querySelector('[name="source"]').previousElementSibling.textContent = sourceLabel;
+    }
+
+    // Set minimum date to today
+    document.addEventListener('DOMContentLoaded', () => {
+        const dateInput = document.getElementById('searchDate');
+        if (dateInput) {
+            dateInput.min = new Date().toISOString().split('T')[0];
+            dateInput.value = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+        }
+    });
+</script>
+{% endblock %}

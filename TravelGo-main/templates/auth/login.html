@@ -1,0 +1,30 @@
+{% extends "layouts/base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="auth-page">
+    <div class="auth-card">
+        <h2>Welcome Back</h2>
+        <p class="subtitle">Login to your TravelGo account</p>
+
+        <form method="POST" action="{{ url_for('auth.login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="form-group">
+                <label>Email Address</label>
+                <input type="email" name="email" class="form-control" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg w-100 btn-glow">🔐 Login</button>
+            <div style="text-align:center; margin-top:0.75rem;">
+                <a href="{{ url_for('auth.forgot_password') }}" style="font-size:0.85rem;">Forgot Password?</a>
+            </div>
+        </form>
+
+        <div class="auth-footer">
+            Don't have an account? <a href="{{ url_for('auth.register') }}">Sign Up</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

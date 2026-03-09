@@ -1,0 +1,140 @@
+{% extends "layouts/base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>⚡ Admin Dashboard</h1>
+        <p>Monitor and manage TravelGo</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div class="stat-value" data-target="{{ stats.total_users }}">0</div>
+            <div class="stat-label">Total Users</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">📋</div>
+            <div class="stat-value" data-target="{{ stats.total_bookings }}">0</div>
+            <div class="stat-label">Total Bookings</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">💰</div>
+            <div class="stat-value" data-target="{{ stats.total_revenue|int }}">0</div>
+            <div class="stat-label">Revenue (₹)</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">🗂</div>
+            <div class="stat-value" data-target="{{ stats.active_listings }}">0</div>
+            <div class="stat-label">Active Listings</div>
+        </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:2rem;">
+        <!-- Booking Status Chart -->
+        <div class="card">
+            <h3 class="mb-2">📊 Booking Status</h3>
+            <canvas id="statusChart" height="200"></canvas>
+        </div>
+        <!-- Revenue Chart -->
+        <div class="card">
+            <h3 class="mb-2">💹 Revenue Trend</h3>
+            <canvas id="revenueChart" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div style="display:flex; gap:1rem; margin-bottom:2rem; flex-wrap:wrap;">
+        <a href="{{ url_for('admin.listings') }}" class="btn btn-primary">🗂 Manage Listings</a>
+        <a href="{{ url_for('admin.users') }}" class="btn btn-secondary">👥 Manage Users</a>
+        <a href="{{ url_for('admin.coupons') }}" class="btn btn-secondary">🎟 Coupons</a>
+    </div>
+
+    <!-- Recent Bookings -->
+    <div class="card">
+        <h3 class="mb-2">📋 Recent Bookings</h3>
+        <div class="table-container" style="border:none;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>PNR</th>
+                        <th>Type</th>
+                        <th>Route</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in recent_bookings %}
+                    <tr>
+                        <td><strong>{{ b.pnr }}</strong></td>
+                        <td><span class="badge badge-{{ b.travel_type }}">{{ b.travel_type }}</span></td>
+                        <td>{{ b.source }} → {{ b.destination }}</td>
+                        <td>₹{{ '{:,.0f}'.format(b.amount) }}</td>
+                        <td><span class="badge badge-{{ b.status }}">{{ b.status }}</span></td>
+                        <td>{{ b.booking_date.strftime('%Y-%m-%d') if b.booking_date else '' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Booking Status Doughnut Chart
+    new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Pending', 'Confirmed', 'Cancelled'],
+            datasets: [{
+                data: [{{ stats.pending_bookings }}, {{ stats.confirmed_bookings }}, {{ stats.cancelled_bookings }}],
+        backgroundColor: ['#f59e0b', '#10b981', '#ef4444'],
+        borderColor: '#0a0e1a',
+        borderWidth: 3
+        }]
+    },
+        options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#94a3b8' } } }
+    }
+});
+
+    // Revenue Line Chart
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const revData = {{ revenue_data| tojson }};
+    const labels = revData.map(d => months[(d._id.month || 1) - 1]);
+    const values = revData.map(d => d.total);
+
+    new Chart(document.getElementById('revenueChart'), {
+        type: 'line',
+        data: {
+            labels: labels.length ? labels : ['No Data'],
+            datasets: [{
+                label: 'Revenue (₹)',
+                data: values.length ? values : [0],
+                borderColor: '#3b82f6',
+                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                borderWidth: 2,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+            },
+            plugins: { legend: { labels: { color: '#94a3b8' } } }
+        }
+    });
+</script>
+{% endblock %}

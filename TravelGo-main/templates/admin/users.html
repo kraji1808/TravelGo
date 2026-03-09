@@ -1,0 +1,51 @@
+{% extends "layouts/base.html" %}
+{% block title %}Manage Users{% endblock %}
+{% block content %}
+<div class="container" style="padding: 2rem 1.5rem;">
+    <div class="page-header">
+        <h1>👥 Manage Users</h1>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Joined</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><strong>{{ u.name }}</strong></td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.phone or '-' }}</td>
+                    <td><span class="badge badge-{{ 'paid' if u.role=='admin' else 'pending' }}">{{ u.role }}</span>
+                    </td>
+                    <td><span class="badge badge-{{ 'cancelled' if u.get('blocked') else 'confirmed' }}">{{ 'Blocked' if
+                            u.get('blocked') else 'Active' }}</span></td>
+                    <td>{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '' }}</td>
+                    <td>
+                        {% if u.role != 'admin' %}
+                        <form method="POST" action="{{ url_for('admin.block_user', user_id=u._id) }}"
+                            style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="action" value="{{ 'unblock' if u.get('blocked') else 'block' }}">
+                            <button class="btn btn-sm {{ 'btn-success' if u.get('blocked') else 'btn-danger' }}">
+                                {{ '✓ Unblock' if u.get('blocked') else '✕ Block' }}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
